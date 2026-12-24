@@ -1,0 +1,241 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'sidiqovismoil202@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail()
+        || (isSignedIn()
+          && request.auth.token.email_verified == true
+          && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidStockCount(val) {
+      return val is int && val >= 0 && val <= 9999;
+    }
+
+    function isValidStockMap(stock) {
+      return stock is map
+        && stock.keys().hasAll(['S', 'M', 'L', 'XL', 'XXL'])
+        && stock.keys().hasOnly(['S', 'M', 'L', 'XL', 'XXL'])
+        && isValidStockCount(stock.S)
+        && isValidStockCount(stock.M)
+        && isValidStockCount(stock.L)
+        && isValidStockCount(stock.XL)
+        && isValidStockCount(stock.XXL);
+    }
+
+    function isValidImageUrl(url) {
+      return url is string
+        && url.size() <= 220000
+        && (
+          url == ''
+          || url.matches('^/src/assets/.*')
+          || url.matches('^https://.*')
+          || url.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        );
+    }
+
+    function isValidProduct(data) {
+      return data is map
+        && data.keys().hasAll(['name', 'category', 'price', 'description', 'imageUrl', 'stock', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'category', 'price', 'description', 'imageUrl', 'stock', 'active', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.category is string && data.category in ['koylaklar', 'kurtkalar']
+        && data.price is number && data.price > 0 && data.price <= 100000000
+        && data.description is string && data.description.size() <= 1500
+        && isValidImageUrl(data.imageUrl)
+        && isValidStockMap(data.stock)
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItem(item) {
+      return item is map
+        && item.keys().hasAll(['productId', 'productName', 'category', 'size', 'quantity', 'price'])
+        && item.keys().hasOnly(['productId', 'productName', 'category', 'size', 'quantity', 'price'])
+        && isValidId(item.productId)
+        && item.productName is string && item.productName.size() >= 1 && item.productName.size() <= 120
+        && item.category is string && item.category in ['koylaklar', 'kurtkalar']
+        && item.size is string && item.size in ['S', 'M', 'L', 'XL', 'XXL']
+        && item.quantity is int && item.quantity >= 1 && item.quantity <= 50
+        && item.price is number && item.price > 0 && item.price <= 100000000;
+    }
+
+    function isValidOrder(data) {
+      return data is map
+        && data.keys().hasAll([
+          'orderNumber',
+          'customerName',
+          'customerPhone',
+          'customerAddress',
+          'items',
+          'totalAmount',
+          'status',
+          'stockDeducted',
+          'smsStatus',
+          'smsError',
+          'adminNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderNumber',
+          'customerName',
+          'customerPhone',
+          'customerAddress',
+          'items',
+          'totalAmount',
+          'status',
+          'stockDeducted',
+          'smsStatus',
+          'smsError',
+          'adminNote',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.orderNumber is string && data.orderNumber.size() >= 4 && data.orderNumber.size() <= 16 && data.orderNumber.matches('^QM-[0-9]{4,10}$')
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
+        && data.customerPhone is string && data.customerPhone.size() == 13 && data.customerPhone.matches('^\\+998[0-9]{9}$')
+        && data.customerAddress is string && data.customerAddress.size() >= 5 && data.customerAddress.size() <= 300
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 20
+        && isValidOrderItem(data.items[0])
+        && data.totalAmount is number && data.totalAmount > 0 && data.totalAmount <= 500000000
+        && data.status is string && data.status in ['yangi', 'tasdiqlandi', 'yetkazildi', 'bekor qilindi']
+        && data.stockDeducted is bool
+        && data.smsStatus is string && data.smsStatus in ['yuborildi', 'xato', 'kutilmoqda']
+        && data.smsError is string && data.smsError.size() <= 500
+        && data.adminNote is string && data.adminNote.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreSettings(data) {
+      return data is map
+        && data.keys().hasAll(['seeded', 'storeName', 'deliveryNote', 'updatedAt'])
+        && data.keys().hasOnly(['seeded', 'storeName', 'deliveryNote', 'updatedAt'])
+        && data.seeded is bool
+        && data.storeName is string && data.storeName.size() >= 2 && data.storeName.size() <= 80
+        && data.deliveryNote is string && data.deliveryNote.size() <= 200
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data is map
+        && data.keys().hasAll(['email', 'createdAt'])
+        && data.keys().hasOnly(['email', 'createdAt'])
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    // Connection test sentinel (zero sensitive data)
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    // Products: public catalog (active products for customers, all for admin)
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (resource.data.active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'price', 'description', 'imageUrl', 'stock', 'active', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Orders: anyone can create a strictly validated new order; ONLY admin can read/list/update/delete
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().status == 'yangi'
+        && incoming().stockDeducted == false
+        && incoming().adminNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().orderNumber == existing().orderNumber
+        && incoming().customerName == existing().customerName
+        && incoming().customerPhone == existing().customerPhone
+        && incoming().customerAddress == existing().customerAddress
+        && incoming().items == existing().items
+        && incoming().totalAmount == existing().totalAmount
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'stockDeducted', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['adminNote', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['smsStatus', 'smsError', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'stockDeducted', 'adminNote', 'updatedAt'])
+        );
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Store settings
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'store';
+      allow list: if false;
+      allow create: if isAdmin()
+        && isValidId(settingId)
+        && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(settingId)
+        && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['seeded', 'storeName', 'deliveryNote', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Admins collection (only bootstrapped verified admin can manage)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isSignedIn() && request.auth.uid == adminId));
+      allow list: if isVerifiedAdminEmail();
+      allow create: if isVerifiedAdminEmail()
+        && isValidId(adminId)
+        && isValidAdminUser(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerifiedAdminEmail() && isValidId(adminId);
+    }
+  }
+}

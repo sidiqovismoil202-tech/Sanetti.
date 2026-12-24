@@ -1,0 +1,209 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Erkaklar ko'ylagi yoki kurtkasi mahsuloti",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Mahsulot nomi"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["koylaklar", "kurtkalar"],
+          "description": "Mahsulot turi"
+        },
+        "price": {
+          "type": "number",
+          "description": "Narxi so'mda"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 1500,
+          "description": "Mahsulot tavsifi"
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 220000,
+          "description": "Mahsulot rasmi URL yoki siqilgan data URL"
+        },
+        "stock": {
+          "type": "object",
+          "description": "Razmerlar bo'yicha mavjud soni (S, M, L, XL, XXL)"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Sotuvda ko'rinishi"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Yaratilgan vaqt"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Yangilangan vaqt"
+        }
+      },
+      "required": ["name", "category", "price", "description", "imageUrl", "stock", "active", "createdAt", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Xaridor buyurtmasi",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^QM-[0-9]{4,10}$",
+          "description": "Buyurtma raqami"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Xaridor ismi"
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 13,
+          "maxLength": 13,
+          "pattern": "^\\+998[0-9]{9}$",
+          "description": "Xaridor telefon raqami"
+        },
+        "customerAddress": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 300,
+          "description": "Yetkazib berish manzili"
+        },
+        "items": {
+          "type": "array",
+          "description": "Buyurtmadagi mahsulotlar ro'yxati (1..20)"
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Jami summa so'mda"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["yangi", "tasdiqlandi", "yetkazildi", "bekor qilindi"],
+          "description": "Buyurtma holati"
+        },
+        "stockDeducted": {
+          "type": "boolean",
+          "description": "Ombordan razmer soni ayirilganmi"
+        },
+        "smsStatus": {
+          "type": "string",
+          "enum": ["yuborildi", "xato", "kutilmoqda"],
+          "description": "SMS yuborish holati"
+        },
+        "smsError": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "SMS xato xabari"
+        },
+        "adminNote": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Admin izohi"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Yaratilgan vaqt"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Yangilangan vaqt"
+        }
+      },
+      "required": [
+        "orderNumber",
+        "customerName",
+        "customerPhone",
+        "customerAddress",
+        "items",
+        "totalAmount",
+        "status",
+        "stockDeducted",
+        "smsStatus",
+        "smsError",
+        "adminNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Do'kon sozlamalari",
+      "type": "object",
+      "properties": {
+        "seeded": {
+          "type": "boolean",
+          "description": "Namuna mahsulotlar yuklanganmi"
+        },
+        "storeName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Do'kon nomi"
+        },
+        "deliveryNote": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Yetkazib berish eslatmasi"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Yangilangan vaqt"
+        }
+      },
+      "required": ["seeded", "storeName", "deliveryNote", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Qo'shimcha admin foydalanuvchilar",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Admin emaili"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Qo'shilgan vaqt"
+        }
+      },
+      "required": ["email", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Barcha erkaklar ko'ylagi va kurtkalari katalogi"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Xaridor buyurtmalari (faqat admin ko'ra oladi)"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Do'kon sozlamalari"
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin ruxsatlari"
+    }
+  }
+}

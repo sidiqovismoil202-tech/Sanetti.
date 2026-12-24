@@ -1,0 +1,6 @@
+{
+  "name": "QOMAT — Erkaklar ko'ylak va kurtkalari",
+  "description": "Erkaklar ko'ylagi va kurtkasi uchun zamonaviy, telefonga mos onlayn do'kon. Savatcha, buyurtma, Google orqali himoyalangan admin panel va Eskiz.uz SMS xabarnoma.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
